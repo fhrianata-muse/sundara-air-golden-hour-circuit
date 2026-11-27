@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sundara Air — Golden Hour Circuit</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #101c26;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #eaf6ff; }
+  #scene-canvas { position: fixed; inset: 0; display: block; }
+  .hud-chip { position: fixed; z-index: 5; background: rgba(8, 18, 28, .55);
+    border: 1px solid rgba(255, 210, 62, .35); border-radius: 10px;
+    padding: 8px 14px; backdrop-filter: blur(2px); }
+  #hud-flight { top: 16px; left: 16px; display: flex; gap: 22px; }
+  .hud-reading .hud-label { font-size: 11px; letter-spacing: 2px; color: #ffd23e; }
+  .hud-reading .hud-value { font-size: 30px; font-weight: 600; line-height: 1.05; }
+  .hud-reading .hud-unit { font-size: 12px; color: #bcd6e8; margin-left: 3px; }
+  #hud-state { top: 16px; right: 16px; width: 190px; }
+  .hud-bar-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 11px; letter-spacing: 1px; }
+  .hud-bar { flex: 1; height: 9px; background: rgba(255,255,255,.14); border-radius: 5px; overflow: hidden; }
+  .hud-bar-fill { height: 100%; border-radius: 5px; }
+  #fuel-fill { background: #ffb02e; width: 100%; }
+  #hull-fill { background: #57e6a3; width: 100%; }
+  #hud-mission { top: 108px; right: 16px; text-align: right; }
+  #hud-mission .hud-value { font-size: 22px; font-weight: 600; }
+  #hud-message { left: 50%; bottom: 92px; transform: translateX(-50%); text-align: center;
+    font-size: 21px; font-weight: 600; letter-spacing: .4px; padding: 10px 22px; white-space: nowrap; }
+  #hud-ring-guide { left: 50%; top: 84px; transform: translateX(-50%); text-align: center; padding: 6px 18px; }
+  #ring-arrow { font-size: 24px; color: #ffd23e; display: inline-block; }
+  #ring-distance { font-size: 15px; margin-left: 8px; }
+  #hud-controls { left: 16px; bottom: 16px; font-size: 12px; line-height: 1.7; color: #cfe4f2; }
+  #hud-controls b { color: #ffd23e; font-weight: 600; }
+  #overlay { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(10,20,30,.18) 0%, rgba(10,20,30,.66) 78%); }
+  #overlay h1 { font-size: 52px; margin: 0 0 6px; letter-spacing: 3px; color: #ffe9b0;
+    text-shadow: 0 3px 22px rgba(0,0,0,.55); }
+  #overlay h2 { font-size: 19px; font-weight: 400; margin: 0 0 22px; color: #dceefb; letter-spacing: 1px; }
+  #overlay .overlay-body { font-size: 16px; line-height: 1.75; color: #eaf6ff;
+    background: rgba(8,18,28,.55); border-radius: 12px; padding: 14px 28px; }
+  #overlay .overlay-key { color: #ffd23e; font-weight: 700; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="scene-canvas"></canvas>
+
+<div id="hud-flight" class="hud-chip">
+  <div class="hud-reading"><div class="hud-label">ALTITUDE</div><div><span class="hud-value" id="hud-alt">0</span><span class="hud-unit">m</span></div></div>
+  <div class="hud-reading"><div class="hud-label">SPEED</div><div><span class="hud-value" id="hud-spd">0</span><span class="hud-unit">km/h</span></div></div>
+  <div class="hud-reading"><div class="hud-label">HEADING</div><div><span class="hud-value" id="hud-hdg">000</span><span class="hud-unit">deg</span></div></div>
+</div>
+
+<div id="hud-state" class="hud-chip">
+  <div class="hud-bar-row"><span>FUEL</span><div class="hud-bar"><div class="hud-bar-fill" id="fuel-fill"></div></div></div>
+  <div class="hud-bar-row"><span>HULL</span><div class="hud-bar"><div class="hud-bar-fill" id="hull-fill"></div></div></div>
+</div>
+
+<div id="hud-mission" class="hud-chip">
+  <div class="hud-label" style="font-size:11px; letter-spacing:2px; color:#ffd23e;">MISSION</div>
+  <div class="hud-value" id="hud-objective">Take off</div>
+</div>
+
+<div id="hud-ring-guide" class="hud-chip hidden"><span id="ring-arrow">&#10148;</span><span id="ring-distance"></span></div>
+
+<div id="hud-message" class="hud-chip hidden"></div>
+
+<div id="hud-controls" class="hud-chip">
+  <b>W/S</b> throttle &nbsp;<b>&uarr;&darr;</b> pitch &nbsp;<b>&larr;&rarr;</b> bank &nbsp;<b>A/D</b> rudder<br>
+  <b>C</b> camera &nbsp;<b>Space</b> brake &nbsp;<b>R</b> restart sortie
+</div>
+
+<div id="overlay">
+  <h1>SUNDARA AIR</h1>
+  <h2>Golden Hour Circuit &mdash; one island, eight rings, one landing</h2>
+  <div class="overlay-body" id="overlay-body">
+    Take off, chase the golden rings in order, then land on the runway before the fuel runs out.<br>
+    <span class="overlay-key">Click</span> to take the controls.
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/world-textures.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/aircraft.js"></script>
+<script src="js/flight-model.js"></script>
+<script src="js/mission.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
